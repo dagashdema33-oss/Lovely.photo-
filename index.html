@@ -127,9 +127,6 @@
       display: block;
     }
     .mirror { transform: scaleX(-1); }
-    .tone-blush { filter: brightness(1.04) contrast(1.02) saturate(1.08); }
-    .tone-sky { filter: brightness(1.03) contrast(1.03) saturate(1.05); }
-    .tone-peach { filter: brightness(1.05) contrast(1.01) saturate(1.1); }
     .count-pop {
       position: absolute;
       inset: 0;
@@ -167,11 +164,6 @@
       font-size: 0.8rem;
       cursor: pointer;
       touch-action: manipulation;
-      user-select: none;
-      transition: transform 0.1s ease;
-    }
-    button:active {
-      transform: scale(0.97);
     }
     .btn-pink {
       background: #e56b92;
@@ -208,7 +200,6 @@
       border: 2px solid transparent;
       cursor: pointer;
       background: #fff7fa;
-      touch-action: manipulation;
     }
     .thumb.picked {
       border-color: #e56b92;
@@ -305,8 +296,8 @@
     </div>
 
     <div class="stage-wrap">
-      <video id="camVideo" playsinline autoplay muted class="mirror tone-blush" style="display:none;"></video>
-      <canvas id="stageCanvas" width="480" height="360" class="tone-blush"></canvas>
+      <video id="camVideo" playsinline autoplay muted class="mirror" style="display:none;"></video>
+      <canvas id="stageCanvas" width="480" height="360"></canvas>
       <div id="countPop" class="count-pop">3</div>
     </div>
 
@@ -358,90 +349,42 @@
     let facing = "user";
     let stream = null;
     let camActive = false;
-    let tick = 0;
     let busy = false;
     let shots = [];
     let selected = [];
-    let renderToken = 0;
 
     const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
-    document.querySelectorAll(".swatch").forEach(sw => {
-      sw.onclick = () => {
-        document.querySelectorAll(".swatch").forEach(x => x.classList.remove("active"));
-        sw.classList.add("active");
-        frameColor = sw.dataset.color;
-        renderStrip();
-      };
-    });
-
-    keepCount.onchange = () => {
-      const lim = Number(keepCount.value);
-      targetNum.textContent = String(lim);
-      selected = selected.slice(0, lim);
-      renderGallery();
-      renderStrip();
-    };
-
-    noteInput.oninput = renderStrip;
-
-    function syncFilterClasses() {
-      const t = `tone-${pastelMood.value}`;
-      const m = facing === "user" ? "mirror" : "";
-      camVideo.className = `${m} ${t}`.trim();
-      stageCanvas.className = t;
-    }
-
-    pastelMood.onchange = () => {
-      syncFilterClasses();
-      if (!camActive) paintFallback(0);
-    };
-
-    function paintFallback(seed = 0) {
+    function paintCard(seed = 0) {
       const w = stageCanvas.width;
       const h = stageCanvas.height;
       const mode = pastelMood.value;
-
       if (mode === "sky") {
         sctx.fillStyle = "#eef7fc";
-        sctx.fillRect(0, 0, w, h);
-        sctx.fillStyle = "#dceefb";
-        sctx.fillRect(0, h * 0.65, w, h * 0.35);
       } else if (mode === "peach") {
         sctx.fillStyle = "#fff3eb";
-        sctx.fillRect(0, 0, w, h);
-        sctx.fillStyle = "#e7f7f2";
-        sctx.fillRect(0, h * 0.65, w, h * 0.35);
       } else {
         sctx.fillStyle = "#fff2f6";
-        sctx.fillRect(0, 0, w, h);
-        sctx.fillStyle = "#fff9ec";
-        sctx.fillRect(0, h * 0.65, w, h * 0.35);
       }
+      sctx.fillRect(0, 0, w, h);
 
-      const floatY = Math.sin(tick * 0.06 + seed) * 6;
       sctx.fillStyle = "#e56b92";
-      sctx.font = "800 20px sans-serif";
+      sctx.font = "800 22px sans-serif";
       sctx.textAlign = "center";
-      sctx.fillText("✦ ★ ✦", w * 0.5, h * 0.38 + floatY);
+      sctx.fillText("✦ ★ ✦", w * 0.5, h * 0.40);
 
-      sctx.fillStyle = "#2b2630";
+      sctx.fillStyle = "#232028";
       sctx.font = "800 18px sans-serif";
-      sctx.fillText("Lovly.photo", w * 0.5, h * 0.50 + floatY * 0.5);
+      sctx.fillText("Lovly.photo", w * 0.5, h * 0.52);
 
       sctx.fillStyle = "#6e6575";
       sctx.font = "700 12px sans-serif";
-      sctx.fillText("★ MELAIA.STAR • DEMA.STAR ★", w * 0.5, h * 0.58 + floatY * 0.5);
+      sctx.fillText(`Shot #${seed || 1} • MELAIA.STAR`, w * 0.5, h * 0.62);
     }
-
-    setInterval(() => {
-      tick++;
-      if (!busy && !camActive) paintFallback(0);
-    }, 50);
 
     async function enableCamera() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        statusEl.textContent = "Browser camera API unavailable — using soft studio frame.";
+        statusEl.textContent = "Camera unavailable — using studio card.";
         return;
       }
       if (stream) {
@@ -449,58 +392,28 @@
         stream = null;
       }
       try {
-        statusEl.textContent = "Requesting camera access...";
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: facing } },
-            audio: false
-          });
-        } catch (_) {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: true,
-            audio: false
-          });
-        }
-
+        statusEl.textContent = "Opening camera...";
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: facing },
+          audio: false
+        });
         camVideo.srcObject = stream;
+        camVideo.className = facing === "user" ? "mirror" : "";
         camVideo.style.display = "block";
         stageCanvas.style.display = "none";
-        syncFilterClasses();
         await camVideo.play();
-
-        for (let i = 0; i < 10; i++) {
-          if (camVideo.videoWidth > 0 && camVideo.videoHeight > 0) break;
-          await wait(150);
-        }
-
         camActive = true;
         statusEl.textContent = "Camera is live!";
       } catch (err) {
         camActive = false;
         camVideo.style.display = "none";
         stageCanvas.style.display = "block";
-        paintFallback(0);
-        if (err && err.name === "NotAllowedError") {
-          statusEl.textContent = "Camera permission blocked in browser settings.";
-        } else if (err && err.name === "NotReadableError") {
-          statusEl.textContent = "Camera is busy in another app.";
-        } else {
-          statusEl.textContent = "Could not open camera — using soft studio frame.";
-        }
+        paintCard(0);
+        statusEl.textContent = `Camera error: ${err && err.name ? err.name : "Blocked"}`;
       }
     }
 
-    camBtn.onclick = () => {
-      if (!busy) enableCamera();
-    };
-
-    flipBtn.onclick = () => {
-      if (busy) return;
-      facing = facing === "user" ? "environment" : "user";
-      enableCamera();
-    };
-
-    function snap(seed) {
+    function snapShot(seed) {
       const c = document.createElement("canvas");
       c.width = 480;
       c.height = 480;
@@ -518,13 +431,12 @@
         ctx.drawImage(camVideo, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
         ctx.restore();
       } else {
-        paintFallback(seed);
+        paintCard(seed);
         const sc = Math.max(c.width / stageCanvas.width, c.height / stageCanvas.height);
         const dw = stageCanvas.width * sc;
         const dh = stageCanvas.height * sc;
         ctx.drawImage(stageCanvas, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
       }
-
       return c.toDataURL("image/png");
     }
 
@@ -581,7 +493,6 @@
     }
 
     async function renderStrip() {
-      const token = ++renderToken;
       const lim = Number(keepCount.value);
       const boxW = 240;
       const boxH = lim === 3 ? 200 : 156;
@@ -602,8 +513,6 @@
           });
         })
       );
-
-      if (token !== renderToken) return;
 
       octx.fillStyle = frameColor;
       octx.fillRect(0, 0, stripOut.width, stripOut.height);
@@ -646,6 +555,39 @@
       octx.fillText("MELAIA.STAR • DEMA.STAR", stripOut.width / 2, stripOut.height - 20);
     }
 
+    document.querySelectorAll(".swatch").forEach(sw => {
+      sw.onclick = () => {
+        document.querySelectorAll(".swatch").forEach(x => x.classList.remove("active"));
+        sw.classList.add("active");
+        frameColor = sw.dataset.color;
+        renderStrip();
+      };
+    });
+
+    keepCount.onchange = () => {
+      const lim = Number(keepCount.value);
+      targetNum.textContent = String(lim);
+      selected = selected.slice(0, lim);
+      renderGallery();
+      renderStrip();
+    };
+
+    pastelMood.onchange = () => {
+      if (!camActive) paintCard(0);
+    };
+
+    noteInput.oninput = renderStrip;
+
+    camBtn.onclick = () => {
+      if (!busy) enableCamera();
+    };
+
+    flipBtn.onclick = () => {
+      if (busy) return;
+      facing = facing === "user" ? "environment" : "user";
+      enableCamera();
+    };
+
     startBtn.onclick = async () => {
       if (busy) return;
       busy = true;
@@ -655,27 +597,52 @@
       shots = [];
       selected = [];
 
-      if (!camActive) {
-        await enableCamera();
-      }
-
       const total = Number(shotCount.value);
       for (let i = 1; i <= total; i++) {
         statusEl.textContent = `Snapping shot ${i} of ${total}...`;
         countPop.style.display = "flex";
         for (let c = 3; c >= 1; c--) {
           countPop.textContent = String(c);
-          if (!camActive) paintFallback(i);
-          await wait(450);
+          if (!camActive) paintCard(i);
+          await wait(350);
         }
         countPop.style.display = "none";
-        shots.push(snap(i));
+        shots.push(snapShot(i));
         renderGallery();
-        await wait(240);
+        await wait(180);
       }
 
       const lim = Number(keepCount.value);
       selected = shots.slice(0, lim).map((_, idx) => idx);
       renderGallery();
       await renderStrip();
-      statusEl.textContent = `Done! Pick your ${lim} favorite
+      statusEl.textContent = `Done! Pick your ${lim} favorite shots.`;
+      busy = false;
+      startBtn.disabled = false;
+      camBtn.disabled = false;
+      flipBtn.disabled = false;
+    };
+
+    resetBtn.onclick = () => {
+      if (busy) return;
+      shots = [];
+      selected = [];
+      renderGallery();
+      renderStrip();
+      statusEl.textContent = "Cleared.";
+    };
+
+    downloadBtn.onclick = async () => {
+      await renderStrip();
+      const a = document.createElement("a");
+      a.download = "lovly-photo-strip.png";
+      a.href = stripOut.toDataURL("image/png");
+      a.click();
+    };
+
+    targetNum.textContent = keepCount.value;
+    paintCard(0);
+    renderStrip();
+  </script>
+</body>
+</html>
