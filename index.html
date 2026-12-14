@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MELAIA.STAR — Summer Booth</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(160deg, #fff6e5 0%, #ffe8e0 50%, #e3f6f5 100%);
+      color: #1c242b;
+      min-height: 100vh;
+      padding: 18px 14px 44px;
+    }
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 18px;
+      box-shadow: 0 14px 34px rgba(28, 36, 43, 0.1);
+      border: 2px solid #ffd4c2;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1.5px dashed #ffc3ab;
+    }
+    .logo {
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      font-size: 1.05rem;
+      color: #ff5e5b;
+    }
+    .vibe-tag {
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e0f7fa;
+      color: #006978;
+    }
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 900;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .sub {
+      text-align: center;
+      font-size: 0.84rem;
+      color: #5b6875;
+      margin-bottom: 14px;
+    }
+    .controls-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .field-box {
+      background: #fffaf2;
+      border: 1.5px solid #ffe0b2;
+      border-radius: 14px;
+      padding: 10px;
+    }
+    .field-box label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #6d5943;
+      margin-bottom: 6px;
+    }
+    select, input[type="text"] {
+      width: 100%;
+      height: 36px;
+      border-radius: 10px;
+      border: 1.5px solid #ffd0ba;
+      background: #fff;
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #1c242b;
+    }
+    .swatches {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .swatch {
+      height: 36px;
+      border-radius: 12px;
+      border: 2px solid rgba(0, 0, 0, 0.12);
+      cursor: pointer;
+    }
+    .swatch.active {
+      border-color: #1c242b;
+      transform: scale(1.06);
+    }
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 2px solid #ff9e80;
+      background: #fff3d6;
+      margin-bottom: 10px;
+    }
+    canvas#summerStage {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .countdown-layer {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 4.2rem;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      background: rgba(255, 112, 67, 0.25);
+    }
+    .status-pill {
+      text-align: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #00796b;
+      margin-bottom: 12px;
+      min-height: 20px;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+    button {
+      padding: 10px 15px;
+      border-radius: 12px;
+      border: none;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .btn-sun {
+      background: #ff6b57;
+      color: #ffffff;
+    }
+    .btn-sea {
+      background: #e0f7fa;
+      color: #006064;
+    }
+    .btn-sand {
+      background: #fff0d4;
+      color: #6b4423;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .section-box {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1.5px dashed #ffd4c2;
+    }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+    .shot-card {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2.5px solid transparent;
+      cursor: pointer;
+      aspect-ratio: 4 / 3;
+      background: #fff7e6;
+    }
+    .shot-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .shot-card.picked {
+      border-color: #ff6b57;
+      box-shadow: 0 0 0 2px #ffe0d6;
+    }
+    .shot-num {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      background: rgba(28, 36, 43, 0.75);
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+    }
+    .strip-preview {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    canvas#resultStrip {
+      width: 100%;
+      max-width: 280px;
+      height: auto;
+      border-radius: 14px;
+      box-shadow: 0 10px 24px rgba(28, 36, 43, 0.12);
+    }
+    .footer-note {
+      text-align: center;
+      margin-top: 18px;
+      font-size: 0.76rem;
+      color: #7c6b64;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top">
+      <div class="logo">★ MELAIA.STAR</div>
+      <div class="vibe-tag">☀ SUMMER EDITION</div>
+    </div>
+
+    <h2>Summer Photo Booth</h2>
+    <p class="sub">Snap multiple summer shots and pick your favorites for the strip.</p>
+
+    <div class="controls-row">
+      <div class="field-box">
+        <label for="shotCountSelect">Shots to Take</label>
+        <select id="shotCountSelect">
+          <option value="6">6 Shots</option>
+          <option value="8" selected>8 Shots</option>
+          <option value="10">10 Shots</option>
+        </select>
+      </div>
+      <div class="field-box">
+        <label for="pickLimitSelect">Keep Best</label>
+        <select id="pickLimitSelect">
+          <option value="3">3 Photos</option>
+          <option value="4" selected>4 Photos</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <div class="field-box">
+        <label for="summerTheme">Summer Scene</label>
+        <select id="summerTheme">
+          <option value="sunset">Sunset Beach</option>
+          <option value="poolside">Pool &amp; Palms</option>
+          <option value="gelato">Citrus &amp; Gelato</option>
+        </select>
+      </div>
+      <div class="field-box">
+        <label for="noteInput">Summer Note</label>
+        <input id="noteInput" type="text" maxlength="24" placeholder="Sunny days ★" />
+      </div>
+    </div>
+
+    <div class="swatches" id="frameSwatches">
+      <div class="swatch active" data-color="#fff0d4" style="background:#fff0d4;"></div>
+      <div class="swatch" data-color="#ffd6cc" style="background:#ffd6cc;"></div>
+      <div class="swatch" data-color="#d4f4f7" style="background:#d4f4f7;"></div>
+      <div class="swatch" data-color="#fff9db" style="background:#fff9db;"></div>
+      <div class="swatch" data-color="#1d3557" style="background:#1d3557;"></div>
+    </div>
+
+    <div class="stage-wrap">
+      <canvas id="summerStage" width="480" height="360"></canvas>
+      <div id="countdownLayer" class="countdown-layer">3</div>
+    </div>
+
+    <div id="statusPill" class="status-pill">Ready for sunny poses!</div>
+
+    <div class="btn-row">
+      <button type="button" class="btn-sun" id="startSessionBtn">Start Session ▶</button>
+      <button type="button" class="btn-sea" id="extraSnapBtn">+ Extra Shot</button>
+      <button type="button" class="btn-sand" id="resetBtn">Reset</button>
+    </div>
+
+    <div class="section-box">
+      <h2>Pick Your Favorites (<span id="pickedCount">0</span>/<span id="targetCount">4</span>)</h2>
+      <p class="sub">Tap any photo below to select or unselect it.</p>
+      <div id="galleryGrid" class="gallery-grid"></div>
+
+      <div class="strip-preview">
+        <canvas id="resultStrip" width="380" height="760"></canvas>
+        <div class="btn-row">
+          <button type="button" class="btn-sun" id="downloadBtn">Download Strip PNG</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-note">★ MELAIA.STAR • DEMA.STAR • SUMMER 2026 ★</div>
+  </div>
+
+  <script>
+    const shotCountSelect = document.getElementById("shotCountSelect");
+    const pickLimitSelect = document.getElementById("pickLimitSelect");
+    const summerTheme = document.getElementById("summerTheme");
+    const noteInput = document.getElementById("noteInput");
+    const summerStage = document.getElementById("summerStage");
+    const sctx = summerStage.getContext("2d");
+    const countdownLayer = document.getElementById("countdownLayer");
+    const statusPill = document.getElementById("statusPill");
+    const startSessionBtn = document.getElementById("startSessionBtn");
+    const extraSnapBtn = document.getElementById("extraSnapBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const galleryGrid = document.getElementById("galleryGrid");
+    const pickedCountEl = document.getElementById("pickedCount");
+    const targetCountEl = document.getElementById("targetCount");
+    const resultStrip = document.getElementById("resultStrip");
+    const rctx = resultStrip.getContext("2d");
+    const downloadBtn = document.getElementById("downloadBtn");
+
+    let frameColor = "#fff0d4";
+    let tick = 0;
+    let shooting = false;
+    let shots = [];
+    let selectedIds = [];
+
+    const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+    document.querySelectorAll(".swatch").forEach(el => {
+      el.onclick = () => {
+        document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
+        el.classList.add("active");
+        frameColor = el.dataset.color;
+        drawResultStrip();
+      };
+    });
+
+    pickLimitSelect.onchange = () => {
+      const limit = Number(pickLimitSelect.value);
+      targetCountEl.textContent = String(limit);
+      selectedIds = selectedIds.slice(0, limit);
+      renderGallery();
+      drawResultStrip();
+    };
+
+    noteInput.oninput = drawResultStrip;
+    summerTheme.onchange = () => drawStage(0);
+
+    function drawStage(poseSeed = 0) {
+      const w = summerStage.width;
+      const h = summerStage.height;
+      const theme = summerTheme.value;
+
+      if (theme === "poolside") {
+        sctx.fillStyle = "#c9f2f5";
+        sctx.fillRect(0, 0, w, h * 0.62);
+        sctx.fillStyle = "#4dd0e1";
+        sctx.fillRect(0, h * 0.62, w, h * 0.38);
+      } else if (theme === "gelato") {
+        sctx.fillStyle = "#ffe8ec";
+        sctx.fillRect(0, 0, w, h * 0.65);
+        sctx.fillStyle = "#ffd180";
+        sctx.fillRect(0, h * 0.65, w, h * 0.35);
+      } else {
+        sctx.fillStyle = "#ffe0b2";
+        sctx.fillRect(0, 0, w, h * 0.58);
+        sctx.fillStyle = "#ffab91";
+        sctx.fillRect(0, h * 0.58, w, h * 0.16);
+        sctx.fillStyle = "#80deea";
+        sctx.fillRect(0, h * 0.74, w, h * 0.26);
+      }
+
+      // Sunny circle
+      sctx.fillStyle = "#ffca28";
+      sctx.beginPath();
+      sctx.arc(w * 0.8, h * 0.22, 34, 0, Math.PI * 2);
+      sctx.fill();
+
+      // Cute summer character pose
+      const sway = Math.sin(tick * 0.08 + poseSeed) * 14;
+      const tilt = Math.cos(tick * 0.06 + poseSeed) * 6;
+      sctx.fillStyle = "#263238";
+      sctx.beginPath();
+      sctx.arc(w * 0.5 + sway * 0.4, h * 0.38 + tilt * 0.3, 38, 0, Math.PI * 2);
+      sctx.fill();
+
+      // Sun hat brim
+      sctx.fillStyle = "#ffe082";
+      sctx.beginPath();
+      sctx.ellipse(w * 0.5 + sway * 0.4, h * 0.31 + tilt * 0.3, 56, 12, 0, 0, Math.PI * 2);
+      sctx.fill();
+
+      // Outfit
+      sctx.fillStyle = "#ff7043";
+      sctx.beginPath();
+      sctx.roundRect(w * 0.5 - 48 + sway * 0.25, h * 0.52, 96, 105, 28);
+      sctx.fill();
+
+      sctx.fillStyle = "#263238";
+      sctx.font = "800 14px sans-serif";
+      sctx.textAlign = "center";
+      sctx.fillText("★ MELAIA.STAR SUMMER ★", w * 0.5, h - 14);
+    }
+
+    setInterval(() => {
+      tick++;
+      if (!shooting) drawStage(0);
+    }, 45);
+
+    function captureCurrentFrame(seed) {
+      const snap = document.createElement("canvas");
+      snap.width = summerStage.width;
+      snap.height = summerStage.height;
+      const ctx = snap.getContext("2d");
+      drawStage(seed);
+      ctx.drawImage(summerStage, 0, 0);
+      return snap.toDataURL("image/png");
+    }
+
+    function autoSelectBest() {
+      const limit = Number(pickLimitSelect.value);
+      targetCountEl.textContent = String(limit);
+      selectedIds = shots.slice(0, limit).map((_, i) => i);
+      renderGallery();
+      drawResultStrip();
+    }
+
+    function renderGallery() {
+      const limit = Number(pickLimitSelect.value);
+      targetCountEl.textContent = String(limit);
+      pickedCountEl.textContent = String(selectedIds.length);
+      galleryGrid.innerHTML = "";
+
+      shots.forEach((src, idx) => {
+        const card = document.createElement("div");
+        const isPicked = selectedIds.includes(idx);
+        card.className = "shot-card" + (isPicked ? " picked" : "");
+
+        const img = document.createElement("img");
+        img.src = src;
+
+        const badge = document.createElement("span");
+        badge.className = "shot-num";
+        badge.textContent = isPicked ? `★ #${idx + 1}` : `#${idx + 1}`;
+
+        card.appendChild(img);
+        card.appendChild(badge);
+
+        card.onclick = () => {
+          if (isPicked) {
+            selectedIds = selectedIds.filter(id => id !== idx);
+          } else {
+            if (selectedIds.length >= limit) {
+              selectedIds.shift();
+            }
+            selectedIds.push(idx);
+          }
+          renderGallery();
+          drawResultStrip();
+        };
+
+        galleryGrid.appendChild(card);
+      });
+    }
+
+    function drawResultStrip() {
+      const limit = Number(pickLimitSelect.value);
+      const isDark = frameColor === "#1d3557";
+      const fg = isDark ? "#ffffff" : "#1c242b";
+
+      rctx.fillStyle = frameColor;
+      rctx.fillRect(0, 0, resultStrip.width, resultStrip.height);
+
+      rctx.strokeStyle = fg;
+      rctx.lineWidth = 2;
+      rctx.strokeRect(10, 10, resultStrip.width - 20, resultStrip.height - 20);
+
+      rctx.fillStyle = fg;
+      rctx.font = "900 17px sans-serif";
+      rctx.textAlign = "center";
+      rctx.fillText("★ MELAIA.STAR SUMMER ★", resultStrip.width / 2, 36);
+
+      const slots = limit;
+      const boxW = 240;
+      const boxH = slots === 3 ? 185 : 142;
+      const gap = 12;
+      const startX = (resultStrip.width - boxW) / 2;
+      const startY = 56;
+
+      for (let i = 0; i < slots; i++) {
+        const y = startY + i * (boxH + gap);
+        rctx.fillStyle = isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.05)";
+        rctx.fillRect(startX, y, boxW, boxH);
+
+        const shotIdx = selectedIds[i];
+        if (shotIdx !== undefined && shots[shotIdx]) {
+          const im = new Image();
+          im.src = shots[shotIdx];
+          im.onload = () => {
+            rctx.drawImage(im, startX, y, boxW, boxH);
+            rctx.fillStyle = fg;
+            rctx.font = "700 12px sans-serif";
+            rctx.textAlign = "right";
+            rctx.fillText("★", startX + boxW - 8, y + boxH - 8);
+          };
+        }
+      }
+
+      const note = noteInput.value.trim();
+      const footY = resultStrip.height - 24;
+      rctx.fillStyle = fg;
+      rctx.font = "700 13px sans-serif";
+      rctx.textAlign = "center";
+      const footerText = note ? `${note} • DEMA.STAR` : "DEMA.STAR • SUMMER 2026";
+      rctx.fillText(footerText, resultStrip.width / 2, footY);
+    }
+
+    startSessionBtn.onclick = async () => {
+      if (shooting) return;
+      shooting = true;
+      startSessionBtn.disabled = true;
+      extraSnapBtn.disabled = true;
+      shots = [];
+      selectedIds = [];
+
+      const total = Number(shotCountSelect.value);
+      for (let i = 1; i <= total; i++) {
+        statusPill.textContent = `Snapping photo ${i} of ${total}...`;
+        countdownLayer.style.display = "flex";
+        for (let c = 3; c >= 1; c--) {
+          countdownLayer.textContent = String(c);
+          drawStage(i);
+          await wait(450);
+        }
+        countdownLayer.style.display = "none";
+        shots.push(captureCurrentFrame(i));
+        renderGallery();
+        await wait(250);
+      }
+
+      autoSelectBest();
+      statusPill.textContent = `Done! Pick your ${pickLimitSelect.value} favorite shots below.`;
+      shooting = false;
+      startSessionBtn.disabled = false;
+      extraSnapBtn.disabled = false;
+    };
+
+    extraSnapBtn.onclick = () => {
+      if (shooting) return;
+      const seed = shots.length + 1;
+      shots.push(captureCurrentFrame(seed));
+      if (selectedIds.length < Number(pickLimitSelect.value)) {
+        selectedIds.push(shots.length - 1);
+      }
+      renderGallery();
+      drawResultStrip();
+      statusPill.textContent = `Added extra shot #${shots.length}!`;
+    };
+
+    resetBtn.onclick = () => {
+      if (shooting) return;
+      shots = [];
+      selectedIds = [];
+      renderGallery();
+      drawResultStrip();
+      statusPill.textContent = "Cleared. Ready for a new summer session!";
+    };
+
+    downloadBtn.onclick = () => {
+      drawResultStrip();
+      setTimeout(() => {
+        const link = document.createElement("a");
+        link.download = "melaia-star-summer-strip.png";
+        link.href = resultStrip.toDataURL("image/png");
+        link.click();
+      }, 200);
+    };
+
+    targetCountEl.textContent = pickLimitSelect.value;
+    drawStage(0);
+    drawResultStrip();
+  </script>
+</body>
+</html>
