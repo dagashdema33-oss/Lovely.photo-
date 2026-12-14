@@ -114,11 +114,16 @@
       background: #fff7fa;
       margin-bottom: 10px;
     }
-    canvas#stageCanvas {
+    video, canvas#stageCanvas {
       width: 100%;
       height: 100%;
+      object-fit: cover;
       display: block;
     }
+    .mirror { transform: scaleX(-1); }
+    .tone-blush { filter: brightness(1.04) contrast(1.02) saturate(1.08); }
+    .tone-sky { filter: brightness(1.03) contrast(1.03) saturate(1.05); }
+    .tone-peach { filter: brightness(1.05) contrast(1.01) saturate(1.1); }
     .count-pop {
       position: absolute;
       inset: 0;
@@ -130,6 +135,7 @@
       color: #ffffff;
       text-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
       background: rgba(217, 93, 132, 0.22);
+      z-index: 3;
     }
     .status {
       text-align: center;
@@ -147,12 +153,12 @@
       margin-bottom: 16px;
     }
     button {
-      padding: 10px 15px;
+      padding: 10px 14px;
       border-radius: 12px;
       border: none;
       font-family: inherit;
       font-weight: 800;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       cursor: pointer;
     }
     .btn-pink {
@@ -286,15 +292,17 @@
     </div>
 
     <div class="stage-wrap">
-      <canvas id="stageCanvas" width="480" height="360"></canvas>
+      <video id="camVideo" playsinline autoplay muted class="mirror tone-blush" style="display:none;"></video>
+      <canvas id="stageCanvas" width="480" height="360" class="tone-blush"></canvas>
       <div id="countPop" class="count-pop">3</div>
     </div>
 
-    <div id="status" class="status">Ready to take shots.</div>
+    <div id="status" class="status">Tap Camera On or Start Session.</div>
 
     <div class="btns">
+      <button type="button" class="btn-blue" id="camBtn">Camera On</button>
+      <button type="button" class="btn-blue" id="flipBtn">Flip Cam</button>
       <button type="button" class="btn-pink" id="startBtn">Start Session ▶</button>
-      <button type="button" class="btn-blue" id="extraBtn">+ Extra Shot</button>
       <button type="button" class="btn-cream" id="resetBtn">Reset</button>
     </div>
 
@@ -317,12 +325,14 @@
     const keepCount = document.getElementById("keepCount");
     const pastelMood = document.getElementById("pastelMood");
     const noteInput = document.getElementById("noteInput");
+    const camVideo = document.getElementById("camVideo");
     const stageCanvas = document.getElementById("stageCanvas");
     const sctx = stageCanvas.getContext("2d");
     const countPop = document.getElementById("countPop");
     const statusEl = document.getElementById("status");
+    const camBtn = document.getElementById("camBtn");
+    const flipBtn = document.getElementById("flipBtn");
     const startBtn = document.getElementById("startBtn");
-    const extraBtn = document.getElementById("extraBtn");
     const resetBtn = document.getElementById("resetBtn");
     const gallery = document.getElementById("gallery");
     const pickedNum = document.getElementById("pickedNum");
@@ -332,6 +342,9 @@
     const downloadBtn = document.getElementById("downloadBtn");
 
     let frameColor = "#fff4f7";
+    let facing = "user";
+    let stream = null;
+    let camActive = false;
     let tick = 0;
     let busy = false;
     let shots = [];
@@ -357,9 +370,20 @@
     };
 
     noteInput.oninput = renderStrip;
-    pastelMood.onchange = () => paintStage(0);
 
-    function paintStage(seed = 0) {
+    function syncFilterClasses() {
+      const t = `tone-${pastelMood.value}`;
+      const m = facing === "user" ? "mirror" : "";
+      camVideo.className = `${m} ${t}`.trim();
+      stageCanvas.className = t;
+    }
+
+    pastelMood.onchange = () => {
+      syncFilterClasses();
+      if (!camActive) paintFallback(0);
+    };
+
+    function paintFallback(seed = 0) {
       const w = stageCanvas.width;
       const h = stageCanvas.height;
       const mode = pastelMood.value;
@@ -398,15 +422,94 @@
 
     setInterval(() => {
       tick++;
-      if (!busy) paintStage(0);
+      if (!busy && !camActive) paintFallback(0);
     }, 50);
+
+    function hasLiveVideo() {
+      if (!camVideo.videoWidth || !camVideo.videoHeight || camVideo.readyState < 2) return false;
+      const p = document.createElement("canvas");
+      p.width = 24;
+      p.height = 18;
+      const pctx = p.getContext("2d");
+      pctx.drawImage(camVideo, 0, 0, 24, 18);
+      const data = pctx.getImageData(0, 0, 24, 18).data;
+      let total = 0;
+      for (let i = 0; i < data.length; i += 4) total += data[i] + data[i + 1] + data[i + 2];
+      return (total / (24 * 18 * 3)) > 4;
+    }
+
+    async function enableCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.textContent = "Camera not supported here — using soft studio frame.";
+        return;
+      }
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facing } },
+          audio: false
+        });
+        camVideo.srcObject = stream;
+        await camVideo.play();
+        camVideo.style.display = "block";
+        stageCanvas.style.display = "none";
+        syncFilterClasses();
+        statusEl.textContent = "Starting camera...";
+        await wait(1100);
+        if (hasLiveVideo()) {
+          camActive = true;
+          statusEl.textContent = "Camera is live!";
+        } else {
+          camActive = false;
+          camVideo.style.display = "none";
+          stageCanvas.style.display = "block";
+          paintFallback(0);
+          statusEl.textContent = "Camera feed unavailable — using soft studio frame.";
+        }
+      } catch (e) {
+        camActive = false;
+        camVideo.style.display = "none";
+        stageCanvas.style.display = "block";
+        paintFallback(0);
+        statusEl.textContent = "Camera permission off — using soft studio frame.";
+      }
+    }
+
+    camBtn.onclick = () => {
+      if (!busy) enableCamera();
+    };
+
+    flipBtn.onclick = () => {
+      if (busy) return;
+      facing = facing === "user" ? "environment" : "user";
+      enableCamera();
+    };
 
     function snap(seed) {
       const c = document.createElement("canvas");
       c.width = stageCanvas.width;
       c.height = stageCanvas.height;
-      paintStage(seed);
-      c.getContext("2d").drawImage(stageCanvas, 0, 0);
+      const ctx = c.getContext("2d");
+
+      if (camActive && hasLiveVideo()) {
+        ctx.save();
+        if (facing === "user") {
+          ctx.translate(c.width, 0);
+          ctx.scale(-1, 1);
+        }
+        const sc = Math.max(c.width / camVideo.videoWidth, c.height / camVideo.videoHeight);
+        const dw = camVideo.videoWidth * sc;
+        const dh = camVideo.videoHeight * sc;
+        ctx.drawImage(camVideo, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+        ctx.restore();
+      } else {
+        paintFallback(seed);
+        ctx.drawImage(stageCanvas, 0, 0);
+      }
+
       return c.toDataURL("image/png");
     }
 
@@ -495,9 +598,14 @@
       if (busy) return;
       busy = true;
       startBtn.disabled = true;
-      extraBtn.disabled = true;
+      camBtn.disabled = true;
+      flipBtn.disabled = true;
       shots = [];
       selected = [];
+
+      if (!camActive) {
+        await enableCamera();
+      }
 
       const total = Number(shotCount.value);
       for (let i = 1; i <= total; i++) {
@@ -505,13 +613,13 @@
         countPop.style.display = "flex";
         for (let c = 3; c >= 1; c--) {
           countPop.textContent = String(c);
-          paintStage(i);
-          await wait(420);
+          if (!camActive) paintFallback(i);
+          await wait(450);
         }
         countPop.style.display = "none";
         shots.push(snap(i));
         renderGallery();
-        await wait(220);
+        await wait(240);
       }
 
       const lim = Number(keepCount.value);
@@ -521,18 +629,8 @@
       statusEl.textContent = `Done! Pick your ${lim} favorite shots.`;
       busy = false;
       startBtn.disabled = false;
-      extraBtn.disabled = false;
-    };
-
-    extraBtn.onclick = () => {
-      if (busy) return;
-      shots.push(snap(shots.length + 1));
-      if (selected.length < Number(keepCount.value)) {
-        selected.push(shots.length - 1);
-      }
-      renderGallery();
-      renderStrip();
-      statusEl.textContent = `Added shot #${shots.length}.`;
+      camBtn.disabled = false;
+      flipBtn.disabled = false;
     };
 
     resetBtn.onclick = () => {
@@ -555,7 +653,7 @@
     };
 
     targetNum.textContent = keepCount.value;
-    paintStage(0);
+    paintFallback(0);
     renderStrip();
   </script>
 </body>
