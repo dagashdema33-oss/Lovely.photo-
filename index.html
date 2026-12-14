@@ -226,7 +226,7 @@
     }
     canvas#stripOut {
       width: 100%;
-      max-width: 275px;
+      max-width: 270px;
       height: auto;
       border-radius: 14px;
       box-shadow: 0 10px 24px rgba(35, 32, 40, 0.1);
@@ -312,7 +312,7 @@
       <div id="gallery" class="gallery"></div>
 
       <div class="strip-area">
-        <canvas id="stripOut" width="380" height="760"></canvas>
+        <canvas id="stripOut" width="380" height="840"></canvas>
         <button type="button" class="btn-pink" id="downloadBtn">Download Strip PNG</button>
       </div>
     </div>
@@ -490,8 +490,8 @@
 
     function snap(seed) {
       const c = document.createElement("canvas");
-      c.width = stageCanvas.width;
-      c.height = stageCanvas.height;
+      c.width = 480;
+      c.height = 480;
       const ctx = c.getContext("2d");
 
       if (camActive && hasLiveVideo()) {
@@ -507,10 +507,30 @@
         ctx.restore();
       } else {
         paintFallback(seed);
-        ctx.drawImage(stageCanvas, 0, 0);
+        const sc = Math.max(c.width / stageCanvas.width, c.height / stageCanvas.height);
+        const dw = stageCanvas.width * sc;
+        const dh = stageCanvas.height * sc;
+        ctx.drawImage(stageCanvas, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
       }
 
       return c.toDataURL("image/png");
+    }
+
+    function drawCoverImage(ctx, img, dx, dy, dw, dh) {
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      if (!iw || !ih) return;
+      const ir = iw / ih;
+      const dr = dw / dh;
+      let sx = 0, sy = 0, sw = iw, sh = ih;
+      if (ir > dr) {
+        sw = ih * dr;
+        sx = (iw - sw) / 2;
+      } else {
+        sh = iw / dr;
+        sy = (ih - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
     }
 
     function renderGallery() {
@@ -563,10 +583,10 @@
       octx.fillText("★ Lovly.photo ★", stripOut.width / 2, 38);
 
       const boxW = 240;
-      const boxH = lim === 3 ? 185 : 142;
+      const boxH = lim === 3 ? 200 : 156;
       const gap = 12;
       const x = (stripOut.width - boxW) / 2;
-      const top = 56;
+      const top = 54;
 
       for (let i = 0; i < lim; i++) {
         const y = top + i * (boxH + gap);
@@ -578,7 +598,7 @@
           const im = new Image();
           im.src = shots[idx];
           im.onload = () => {
-            octx.drawImage(im, x, y, boxW, boxH);
+            drawCoverImage(octx, im, x, y, boxW, boxH);
             octx.fillStyle = "#e56b92";
             octx.font = "800 13px sans-serif";
             octx.textAlign = "right";
@@ -588,10 +608,17 @@
       }
 
       const note = noteInput.value.trim();
-      octx.fillStyle = "#484250";
+      if (note) {
+        octx.fillStyle = "#232028";
+        octx.font = "800 17px sans-serif";
+        octx.textAlign = "center";
+        octx.fillText(note, stripOut.width / 2, stripOut.height - 46);
+      }
+
+      octx.fillStyle = "#676270";
       octx.font = "700 12px sans-serif";
       octx.textAlign = "center";
-      octx.fillText(note ? `${note} • DEMA.STAR` : "MELAIA.STAR • DEMA.STAR", stripOut.width / 2, stripOut.height - 22);
+      octx.fillText("MELAIA.STAR • DEMA.STAR", stripOut.width / 2, stripOut.height - 20);
     }
 
     startBtn.onclick = async () => {
@@ -648,13 +675,4 @@
         const a = document.createElement("a");
         a.download = "lovly-photo-strip.png";
         a.href = stripOut.toDataURL("image/png");
-        a.click();
-      }, 200);
-    };
-
-    targetNum.textContent = keepCount.value;
-    paintFallback(0);
-    renderStrip();
-  </script>
-</body>
-</html>
+        a.c
