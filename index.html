@@ -5,7 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lovly.photo</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: linear-gradient(155deg, #fff6f8 0%, #f5f9ff 52%, #fffaf0 100%);
@@ -99,6 +104,7 @@
       border-radius: 11px;
       border: 2px solid rgba(0, 0, 0, 0.08);
       cursor: pointer;
+      touch-action: manipulation;
     }
     .swatch.active {
       border-color: #232028;
@@ -160,6 +166,12 @@
       font-weight: 800;
       font-size: 0.8rem;
       cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      transition: transform 0.1s ease;
+    }
+    button:active {
+      transform: scale(0.97);
     }
     .btn-pink {
       background: #e56b92;
@@ -196,6 +208,7 @@
       border: 2px solid transparent;
       cursor: pointer;
       background: #fff7fa;
+      touch-action: manipulation;
     }
     .thumb.picked {
       border-color: #e56b92;
@@ -349,6 +362,7 @@
     let busy = false;
     let shots = [];
     let selected = [];
+    let renderToken = 0;
 
     const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -566,8 +580,31 @@
       });
     }
 
-    function renderStrip() {
+    async function renderStrip() {
+      const token = ++renderToken;
       const lim = Number(keepCount.value);
+      const boxW = 240;
+      const boxH = lim === 3 ? 200 : 156;
+      const gap = 12;
+      const x = (stripOut.width - boxW) / 2;
+      const top = 54;
+
+      const loaded = await Promise.all(
+        Array.from({ length: lim }, (_, i) => {
+          const idx = selected[i];
+          const src = idx !== undefined ? shots[idx] : null;
+          if (!src) return Promise.resolve(null);
+          return new Promise((resolve) => {
+            const im = new Image();
+            im.onload = () => resolve(im);
+            im.onerror = () => resolve(null);
+            im.src = src;
+          });
+        })
+      );
+
+      if (token !== renderToken) return;
+
       octx.fillStyle = frameColor;
       octx.fillRect(0, 0, stripOut.width, stripOut.height);
 
@@ -580,28 +617,18 @@
       octx.textAlign = "center";
       octx.fillText("★ Lovly.photo ★", stripOut.width / 2, 38);
 
-      const boxW = 240;
-      const boxH = lim === 3 ? 200 : 156;
-      const gap = 12;
-      const x = (stripOut.width - boxW) / 2;
-      const top = 54;
-
       for (let i = 0; i < lim; i++) {
         const y = top + i * (boxH + gap);
         octx.fillStyle = "rgba(35, 32, 40, 0.04)";
         octx.fillRect(x, y, boxW, boxH);
 
-        const idx = selected[i];
-        if (idx !== undefined && shots[idx]) {
-          const im = new Image();
-          im.src = shots[idx];
-          im.onload = () => {
-            drawCoverImage(octx, im, x, y, boxW, boxH);
-            octx.fillStyle = "#e56b92";
-            octx.font = "800 13px sans-serif";
-            octx.textAlign = "right";
-            octx.fillText("✦", x + boxW - 8, y + boxH - 8);
-          };
+        const im = loaded[i];
+        if (im) {
+          drawCoverImage(octx, im, x, y, boxW, boxH);
+          octx.fillStyle = "#e56b92";
+          octx.font = "800 13px sans-serif";
+          octx.textAlign = "right";
+          octx.fillText("✦", x + boxW - 8, y + boxH - 8);
         }
       }
 
@@ -650,36 +677,5 @@
       const lim = Number(keepCount.value);
       selected = shots.slice(0, lim).map((_, idx) => idx);
       renderGallery();
-      renderStrip();
-      statusEl.textContent = `Done! Pick your ${lim} favorite shots.`;
-      busy = false;
-      startBtn.disabled = false;
-      camBtn.disabled = false;
-      flipBtn.disabled = false;
-    };
-
-    resetBtn.onclick = () => {
-      if (busy) return;
-      shots = [];
-      selected = [];
-      renderGallery();
-      renderStrip();
-      statusEl.textContent = "Cleared.";
-    };
-
-    downloadBtn.onclick = () => {
-      renderStrip();
-      setTimeout(() => {
-        const a = document.createElement("a");
-        a.download = "lovly-photo-strip.png";
-        a.href = stripOut.toDataURL("image/png");
-        a.click();
-      }, 200);
-    };
-
-    targetNum.textContent = keepCount.value;
-    paintFallback(0);
-    renderStrip();
-  </script>
-</body>
-</html>
+      await renderStrip();
+      statusEl.textContent = `Done! Pick your ${lim} favorite
