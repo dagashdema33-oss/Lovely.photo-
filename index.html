@@ -425,22 +425,9 @@
       if (!busy && !camActive) paintFallback(0);
     }, 50);
 
-    function hasLiveVideo() {
-      if (!camVideo.videoWidth || !camVideo.videoHeight || camVideo.readyState < 2) return false;
-      const p = document.createElement("canvas");
-      p.width = 24;
-      p.height = 18;
-      const pctx = p.getContext("2d");
-      pctx.drawImage(camVideo, 0, 0, 24, 18);
-      const data = pctx.getImageData(0, 0, 24, 18).data;
-      let total = 0;
-      for (let i = 0; i < data.length; i += 4) total += data[i] + data[i + 1] + data[i + 2];
-      return (total / (24 * 18 * 3)) > 4;
-    }
-
     async function enableCamera() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        statusEl.textContent = "Camera not supported here — using soft studio frame.";
+        statusEl.textContent = "Browser camera API unavailable — using soft studio frame.";
         return;
       }
       if (stream) {
@@ -448,33 +435,44 @@
         stream = null;
       }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: facing } },
-          audio: false
-        });
+        statusEl.textContent = "Requesting camera access...";
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: facing } },
+            audio: false
+          });
+        } catch (_) {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+          });
+        }
+
         camVideo.srcObject = stream;
-        await camVideo.play();
         camVideo.style.display = "block";
         stageCanvas.style.display = "none";
         syncFilterClasses();
-        statusEl.textContent = "Starting camera...";
-        await wait(1100);
-        if (hasLiveVideo()) {
-          camActive = true;
-          statusEl.textContent = "Camera is live!";
-        } else {
-          camActive = false;
-          camVideo.style.display = "none";
-          stageCanvas.style.display = "block";
-          paintFallback(0);
-          statusEl.textContent = "Camera feed unavailable — using soft studio frame.";
+        await camVideo.play();
+
+        for (let i = 0; i < 10; i++) {
+          if (camVideo.videoWidth > 0 && camVideo.videoHeight > 0) break;
+          await wait(150);
         }
-      } catch (e) {
+
+        camActive = true;
+        statusEl.textContent = "Camera is live!";
+      } catch (err) {
         camActive = false;
         camVideo.style.display = "none";
         stageCanvas.style.display = "block";
         paintFallback(0);
-        statusEl.textContent = "Camera permission off — using soft studio frame.";
+        if (err && err.name === "NotAllowedError") {
+          statusEl.textContent = "Camera permission blocked in browser settings.";
+        } else if (err && err.name === "NotReadableError") {
+          statusEl.textContent = "Camera is busy in another app.";
+        } else {
+          statusEl.textContent = "Could not open camera — using soft studio frame.";
+        }
       }
     }
 
@@ -494,7 +492,7 @@
       c.height = 480;
       const ctx = c.getContext("2d");
 
-      if (camActive && hasLiveVideo()) {
+      if (camActive && camVideo.videoWidth > 0 && camVideo.videoHeight > 0) {
         ctx.save();
         if (facing === "user") {
           ctx.translate(c.width, 0);
@@ -675,4 +673,13 @@
         const a = document.createElement("a");
         a.download = "lovly-photo-strip.png";
         a.href = stripOut.toDataURL("image/png");
-        a.c
+        a.click();
+      }, 200);
+    };
+
+    targetNum.textContent = keepCount.value;
+    paintFallback(0);
+    renderStrip();
+  </script>
+</body>
+</html>
